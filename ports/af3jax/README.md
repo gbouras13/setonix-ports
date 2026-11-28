@@ -32,6 +32,13 @@ unchanged. Leave it on: the wrapper warns if it is turned off.
 - It holds an af3_jax tree at `/opt/af3jax`, with the same wrapper and launchers a native install runs.
 - **No weights.** For the official AlphaFold 3 parameters, pass `--model_dir DIR` (a directory holding `af3.bin.zst`). For the
   OpenFold3-preview2 weights converted to AF3 format, bind their directory at `/opt/af3jax/weights/p2`.
+- **Validated on Setonix** (2026-11-26), image `sha-3ae07ba`, digest `sha256:b15ffc1b…` (the #8 fix, `requests` in the environment):
+  - The container A1 (job 53736829) passes 14 of 14 runs with the expected setup choices, and every chain folds, the 11-mer included.
+    It ran with `A1_SKIP_OF3=1`: the run on the OpenFold3-preview2 weights (`Mof3`) was left out, because Setonix no longer holds them.
+    There was no native reference to compare with either, because the /scratch purge took it.
+  - `--use_msa_server` works (job 53736726): the ColabFold server returns the MSA, and the prediction writes all its samples. On its
+    data-pipeline-skipping path, AlphaFold 3 wants each protein chain to state its templates, so an input without them needs
+    `"templates": []`.
 - **Validated on Setonix** (2026-10-09), image `sha-95747e1`, digest `sha256:10f60297…`:
   - The container A1 (job 50537745) passes 15 of 15 runs with the expected setup choices, every chain folds, and speed and peak memory
     match native.
