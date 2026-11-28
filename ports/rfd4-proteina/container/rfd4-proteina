@@ -1,0 +1,79 @@
+#!/bin/sh
+# rfd4-proteina -- entry point of the RFD4-Proteina Setonix image (ports/rfd4-proteina). It keeps the host's software environment out
+# and runs the port's tree at /opt/rfd4: the upstream checkout at its pinned commit, plus a venv built from
+# environment/requirements.lock. POSIX sh on purpose: Pawsey's singularity modules export BASH_ENV, which bash would source.
+# Run WITHOUT --rocm (it binds the host's ROCm 6.3.0 libraries, which share sonames with the image's).
+#
+#   rfd4-proteina generate [hydra overrides]   upstream's rfd4-generate, with the port's settings applied first
+#   rfd4-proteina fetch-weights DIR            the pinned model snapshot from Hugging Face (upstream's own downloader)
+#   rfd4-proteina check [--no-gpu] [--design]  versions, pins, the guarded CUDA fallbacks, GPUs, where every GPU library loaded from,
+#                                              and with --design one 100-residue monomer end to end
+#   rfd4-proteina compare A B                  design identity between two output directories, ignoring the CIF header's timestamp
+#   rfd4-proteina version | python ... | shell ... | help
+#
+# NO WEIGHTS IN THE IMAGE: `fetch-weights` downloads them (model.safetensors, ~1.7 GB, BSD-3, ungated). The validation benchmarks DO
+# ship, inside the upstream checkout at /opt/rfd4/stock/data/benchmarks.
+#
+# THE PORT'S SETTINGS (af3-setonix/RFD4_PORT.md). RFD4-Proteina needs NO patch to run on gfx90a -- no kernel fix, no boot workaround,
+# no capability override -- because upstream guards every CUDA-only path with a torch fallback. What is set here is therefore small:
+#   - DISABLE_CUEQUIVARIANCE=1: cuEquivariance is not installed, so the try/except would disable it anyway. Setting it says so in the
+#     log and keeps a stray install from silently changing the numerics.
+#   - DEBUG_CLR_GRAPH_PACKET_CAPTURE=0: the ROCm 7.2 hipGraph replay bug (af3-setonix/rocm-graph-bug/REPORT_AMD.md). RFD4 captures
+#     graphs only under the BioIR backend, which is not installed here, so this is a precaution, not a fix.
+#   - Caches under a writable root, never $HOME (1 GB quota on Setonix) and never the read-only image.
+set -eu
+
+note() { printf '[rfd4-proteina] %s\n' "$*" >&2; }
+
+# 1. Nothing of the host's software environment reaches the model process: its Python and loader variables, Lmod's variables and the
+#    exported `module` function are dropped. Slurm's variables, ROCR_VISIBLE_DEVICES, HF_* and the port's RFD4_* words pass through.
+for v in PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONEXECUTABLE LD_PRELOAD LD_AUDIT HIP_PATH HSA_PATH ROCM_HOME \
+         HIP_PLATFORM BASH_ENV ENV LMOD_PKG LMOD_CMD LMOD_DIR MODULEPATH MODULESHOME LOADEDMODULES _LMFILES_; do
+  unset "$v" 2>/dev/null || true
+done
+
+W=/opt/rfd4
+export RFD4_ROOT=$W ROCM_PATH=/opt/rocm PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 \
+       PATH=$W/venv/bin:/opt/rocm/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+CLEAN="env -u BASH_FUNC_module%% -u BASH_FUNC_ml%% -u BASH_FUNC_which%%"
+
+# 2. Writable caches outside $HOME and outside the read-only image.
+T=${RFD4_TMP:-${TMPDIR:-/tmp}/rfd4-$(id -u)}
+mkdir -p "$T" 2>/dev/null || T=$(mktemp -d)
+export XDG_CACHE_HOME="$T/xdg" MPLCONFIGDIR="$T/mpl" TRITON_CACHE_DIR="$T/triton" \
+       MIOPEN_USER_DB_PATH="$T/miopen" MIOPEN_CUSTOM_CACHE_DIR="$T/miopen" \
+       TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-$T/inductor}" \
+       HF_HOME="${HF_HOME:-$T/hf}" TORCH_HOME="${TORCH_HOME:-$T/torch}" \
+       DATA_PATH="${DATA_PATH:-$W/weights}"
+mkdir -p "$XDG_CACHE_HOME" "$TRITON_CACHE_DIR" "$TORCHINDUCTOR_CACHE_DIR" "$HF_HOME" 2>/dev/null || true
+
+# 3. The port's settings. Both are overridable: a caller that sets either keeps its own value.
+export DISABLE_CUEQUIVARIANCE="${DISABLE_CUEQUIVARIANCE:-1}"
+export DEBUG_CLR_GRAPH_PACKET_CAPTURE="${DEBUG_CLR_GRAPH_PACKET_CAPTURE:-0}"
+
+cmd=${1:-help}
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  generate)
+    # Upstream is Hydra: every argument is key=value, never --key value. Run from the checkout so
+    # relative config and benchmark paths resolve as they do natively.
+    cd "$W/stock" && exec $CLEAN "$W/venv/bin/rfd4-generate" "$@" ;;
+  fetch-weights)
+    exec $CLEAN /bin/bash "$W/scripts/fetch-weights.sh" "$@" ;;
+  check)
+    exec $CLEAN python "$W/container/rfd4_check.py" "$@" ;;
+  compare)
+    exec $CLEAN python "$W/tools/rfd4_compare.py" "$@" ;;
+  version)
+    cat "$W/source.txt" "$W/stock.txt" "$W/rocm-packages.txt" 2>/dev/null
+    sed -n 's/^\(torch\|triton-rocm\|numpy\|atomworks\|biotite\)==/\1 /p' "$W/environment/image-freeze.txt" 2>/dev/null
+    exit 0 ;;
+  python)
+    exec $CLEAN python "$@" ;;
+  shell)
+    exec $CLEAN /bin/bash --noprofile --norc "$@" ;;
+  help|-h|--help)
+    sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+  *)
+    note "unknown command '$cmd' (rfd4-proteina help)"; exit 2 ;;
+esac
