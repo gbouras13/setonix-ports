@@ -36,9 +36,11 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PIP_NO_CACHE_DIR=1 PIP_DISABLE_P
 # is the one the native port runs on too. git and curl fetch the sources and the interpreter; python3 runs the prune script.
 # build-essential is for Triton (it compiles its kernel launcher with the system C compiler when it first builds a kernel: the fused
 # triangle attention, fpf_v4, the LayerNorm kernel) and for func-timeout, the lock's one source distribution.
+# libxrender1 and libxext6: RDKit's drawing module needs them, and OpenFold3 imports it at featurisation (pdbeccdutils ->
+# rdkit.Chem.Draw); without them every rank died at start (job 53736725).
 RUN mkdir -p /opt/openfold3 \
  && apt-get update --quiet \
- && apt-get install --yes --quiet --no-install-recommends git curl ca-certificates python3 build-essential \
+ && apt-get install --yes --quiet --no-install-recommends git curl ca-certificates python3 build-essential libxrender1 libxext6 \
  && rm -rf /var/lib/apt/lists/* \
  && dpkg-query -W -f '${Package} ${Version}\n' rocm-core hip-runtime-amd hsa-rocr comgr \
       > /opt/openfold3/rocm-packages.txt
