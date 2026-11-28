@@ -81,6 +81,12 @@ def check_tree():
     except Exception as e:                                                  # noqa: BLE001
         lines.append("torch does not import: %r" % (e,))
         ok = False
+    try:   # the import chain every rank takes at featurisation: pdbeccdutils loads rdkit.Chem.Draw (libXrender, job 53736725)
+        import openfold3.core.data.primitives.structure.component  # noqa: F401
+        lines.append("openfold3's featurisation imports (pdbeccdutils, rdkit.Chem.Draw)")
+    except Exception as e:                                                  # noqa: BLE001
+        lines.append("openfold3's featurisation does not import: %r" % (e,))
+        ok = False
     try:
         lines.append("rdkit  %s" % md.version("rdkit"))
     except md.PackageNotFoundError:
