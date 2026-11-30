@@ -74,6 +74,12 @@ RUN git clone --quiet --filter=blob:none --no-checkout "$STOCK_REPO" /opt/rfd4/s
 # build: the image's freeze equals the lock line for line, the distribution is importable, and NO CUDA package is present -- the last
 # is the one that matters for this port, since cuequivariance or BioIR appearing here would change the numerics silently.
 #
+# Two details the first build got wrong, both about the freeze comparison rather than the image:
+#   - the lock must carry a pip== line, because this compares against `pip freeze --all`, which lists pip while a plain `pip freeze`
+#     does not. It pins the native venv's pip (26.3), so the image installs the same one;
+#   - the exclusion pattern for the package itself must match `rfd4-proteina @ file:///opt/rfd4/stock`, which is how pip names a
+#     distribution installed from a path, not just `rfd4-proteina==`.
+#
 # The prune: of the ~14 GiB in torch/, ~6 GiB are GPU kernels for cards that are not this one. It runs in the same layer as the
 # install, so the layer never holds the unpruned tree.
 ARG PRUNE_GPU_ARCH=gfx90a
@@ -91,7 +97,7 @@ RUN /opt/python/bin/python3.12 -m venv /opt/rfd4/venv \
       --index-url "$TORCH_INDEX" --extra-index-url https://pypi.org/simple -r /tmp/stack.txt \
  && $P -m pip install --quiet --no-deps --no-compile /opt/rfd4/stock \
  && $P -m pip freeze --all > /opt/rfd4/environment/image-freeze.txt \
- && grep -v -E '^(-e |#|rfd4-proteina==)' /opt/rfd4/environment/image-freeze.txt | sort > /tmp/got.txt \
+ && grep -v -E '^(-e |#|rfd4-proteina[ =@])' /opt/rfd4/environment/image-freeze.txt | sort > /tmp/got.txt \
  && sort /tmp/lock.txt > /tmp/want.txt \
  && { diff /tmp/want.txt /tmp/got.txt || { echo "the image's freeze differs from environment/requirements.lock"; exit 1; }; } \
  && { grep -i -E '^(nvidia|cuda|cuequivariance|tmol-ops|bionemo)' /opt/rfd4/environment/image-freeze.txt \
