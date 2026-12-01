@@ -1,0 +1,9 @@
+# Build context = ports/rfd4-proteina (container/Dockerfile): send only what the Dockerfile copies.
+*
+!container/rfd4-proteina
+!container/rfd4_check.py
+!container/prune_rocm_arch.py
+!environment
+!scripts
+!tools
+**/__pycache__
