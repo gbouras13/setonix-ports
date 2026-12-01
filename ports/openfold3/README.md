@@ -3,7 +3,17 @@
 OpenFold3 0.5.0 (`aqlaboratory/openfold-3`) on Setonix's MI250X GCDs, through the optimisation kit's row-sharded line (`tp_rowpair` on
 `opt_core`), with the native port's gfx90a defaults. The evidence is in `af3-setonix/THROUGHPUT.md` and `RUNTIME.md`.
 
-**Status: not yet validated on Setonix** (`slurm/validate.sbatch` compares this image's outputs with the native port's, byte for byte).
+- **Validated on Setonix** (2026-12-02), image `sha-e2a7646`, digest `sha256:2844abde…` (job 53930527, every section passes):
+  - `openfold3 fetch-weights`: the OpenBind checkpoint, checked against the S3 object's size and CRC64NVME.
+  - `openfold3 check` on all 8 GCDs: the tree, the 1,272 source files against the native digests, the weights, every GPU library
+    loaded from inside the image.
+  - Four predictions against the native port's runs of the accuracy benchmark (job 50560285): **20 of 20 samples byte-identical**,
+    counting structures, aggregated confidences and full confidences. The four runs:
+    - 9NX3 on 2 GCDs, with the defaults and with `--stock-settings`;
+    - 12ZN on 4 GCDs;
+    - 8V9T on 8 GCDs.
+
+    Runtimes match native: 65.7 against 64.4 s, 185 against 176 s, and 340 against 309 s for those three targets.
 
 What the native port measured, today's defaults against the same port with every value-changing lever off ("stock settings"):
 
