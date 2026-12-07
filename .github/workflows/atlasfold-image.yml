@@ -8,7 +8,7 @@ name: atlasfold image
 
 on:
   push:
-    branches: [main, atlasfold-image]     # TEMPORARY: build the branch before the PR; remove before merging
+    branches: [main]
     paths:
       - ports/atlasfold/container/**
       - ports/atlasfold/scripts/**

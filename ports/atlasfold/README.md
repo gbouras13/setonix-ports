@@ -57,6 +57,9 @@ compiled Triton kernels between jobs. `atlasfold check [--weights DIR] [--predic
 
 ## Validation
 
-`slurm/validate.sbatch` runs the image against the native port on one node: `atlasfold check --predict`; the 48 bench monomers
-through `stock`, `exact`, `fast` and `big`, each compared byte for byte with the native job's outputs; and `fetch-weights` against the
-native copies. Not yet run.
+Validated on Setonix: ghcr.io/gbouras13/setonix-ports/atlasfold@sha256:435dbd57fb3f59cffd461c1d58384a1d5ef8924f6e9ca43ad9c53a039447a0a2
+(job 54281967, `slurm/validate.sbatch`, 2026-12-07): `atlasfold check --predict` passes (every GPU library from inside the image; the
+barstar:barnase multimer byte-identical between `stock` and `exact`); the 48 bench monomers through `stock`, `exact`, `fast` and `big`
+are each **byte-identical to the native port's outputs** (864/864 files per route), at native speed or better (fold sums 690 / 649 /
+567 / 568 s; wall 713 / 673 / 590 / 591 s, against 843 / 803 / 721 / 721 s natively); `fetch-weights` fetched all 9 files at their
+pinned sha256, byte-identical to the native copies.
