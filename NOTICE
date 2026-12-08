@@ -75,6 +75,18 @@ The esmfold2 image (ports/esmfold2/container/Dockerfile) contains, besides ROCm 
   The ESMFold2, ESMFold2-Fast and ESMC-6B weights are not included: `esmfold2 fetch-weights` downloads them from Hugging Face (biohub)
   at the user's request, under the terms their model cards state.
 
+The atlasfold image (ports/atlasfold/container/Dockerfile) contains, besides ROCm components like those above:
+  - AtlasFold v1.0.0 (SeonghwanSeo/atlasfold, commit 992067e67df29b665c501e0d2e9ead9dd4ba9b69; Copyright (c) 2026 Seonghwan Seo): MIT
+    License, as vendored unmodified by the kit under /opt/atlasfold/kit/atlasfold/stock/src.
+  - The AtlasFold optimisation kit and its shared core, anthropics/uplifting-biomolecular-modeling (Copyright 2026 Anthropic, PBC):
+    Apache License 2.0, with its third-party licence texts (atlasfold/third_party_licenses/: AtlasFold, Biopython, OpenFold3), at
+    /opt/atlasfold/kit.
+  - PyTorch 2.14.0+rocm7.2 (BSD 3-Clause, with the ROCm 7.2 libraries its wheel bundles), triton-rocm 3.8.0 (MIT), and the other Python
+    packages of ports/atlasfold/environment/requirements.lock, each under its own licence. cuEquivariance is deliberately NOT installed.
+  - CPython 3.11.14 (PSF License), from python-build-standalone.
+  The AtlasLM-3B, AtlasFold and AtlasFold-M weights are not included: `atlasfold fetch-weights` downloads them from Hugging Face
+  (SeonghwanSeo) at the revisions the kit pins; the upstream author states the MIT License for them.
+
 The rfd4-proteina image (ports/rfd4-proteina/container/Dockerfile) contains, besides ROCm components like those above:
   - RFD4-Proteina, RosettaCommons/RFD4-Proteina at 6306a210 (Copyright (c) 2026, Institute for Protein Design, University of
     Washington): BSD 3-Clause, carried as released at /opt/rfd4/stock, including its data/benchmarks validation inputs.

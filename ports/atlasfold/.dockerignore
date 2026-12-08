@@ -1,0 +1,12 @@
+# Build context = ports/atlasfold (container/Dockerfile): send only what the Dockerfile copies.
+*
+!container/atlasfold
+!container/atlasfold_check.py
+!container/prune_rocm_arch.py
+!environment
+!scripts
+!tools
+!inputs
+**/__pycache__
+**/*.pyc
+**/.DS_Store
