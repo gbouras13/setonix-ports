@@ -1,9 +1,7 @@
 # setonix-ports
 
 Biomolecular structure-prediction and visualisation software ported to Pawsey's **Setonix** GPU nodes (AMD Instinct MI250X, gfx90a; ROCm 7.2.4). Each port
-keeps the upstream model and adds what it needs to run correctly and fast on these GPUs: patches, settings, launchers and a wrapper
-that picks validated defaults by input size. Images cannot be built on Setonix, so GitHub Actions builds each port's container and
-publishes it on ghcr.io. Setonix then pulls it as a Singularity image (SIF).
+keeps the upstream software and adds what it needs to run correctly and fast on these GPUs. For redistributable software, GitHub Actions builds the containers and publishes them on ghcr.io; Setonix pulls them as Singularity images (SIFs). ChimeraX is a private-build exception because of its application licence.
 
 | port | model / software | in this repository |
 |---|---|---|
@@ -19,10 +17,11 @@ publishes it on ghcr.io. Setonix then pulls it as a Singularity image (SIF).
 | [`rfd4-proteina`](ports/rfd4-proteina/) | RFD4-Proteina joint sequence + all-atom design, running **unpatched** on gfx90a at ~1,950 designs/hour per GCD (~15,600 per node); 14/14 self-consistent, median scRMSD 0.38 A | entry point, weights fetch, design comparison that ignores the CIF timestamp, image `ghcr.io/gbouras13/setonix-ports/rfd4-proteina`, validation job |
 | [`openfold3`](ports/openfold3/) | OpenFold3 0.5.0 row-sharded over 2, 4 or 8 GCDs with the port's gfx90a defaults: 10.3x stock settings at 6,930 residues, the same accuracy on 12 recent PDB entries | launcher, patches, sources checked against the native port's digests, image `ghcr.io/gbouras13/setonix-ports/openfold3`, (validated), validation job |
 | [`rfdiffusion3`](ports/rfdiffusion3/) | RFdiffusion3 backbone design, stock's designs at 1.37x per GCD (two interpreters; apex rebuilt for a 64-lane wavefront) | env, in-memory boot fix, comparison tools, image `ghcr.io/gbouras13/setonix-ports/rfdiffusion3`, validation job |
-
 | [`chimerax`](ports/chimerax/) | UCSF ChimeraX headless molecular rendering with ChimeraX-ROCm | private local-build recipe and GPU smoke test (proposed; not validated; no public image) |
 
 ## Using an image on Setonix
+
+For ChimeraX, follow the [private-build instructions](ports/chimerax/) instead of the GHCR pull steps below.
 
 1. Pull it as a SIF, in a compute job (Pawsey asks for pulls there, not on a login node):
    ```bash
