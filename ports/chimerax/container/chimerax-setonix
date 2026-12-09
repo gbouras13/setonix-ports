@@ -32,6 +32,7 @@ case "${1:-}" in
         cat > check.cxc <<'EOF'
 open input.pdb
 cartoon
+hide atoms
 view
 lighting full
 rocm info
