@@ -20,7 +20,7 @@ UCSF ChimeraX's licence does not allow redistribution, so that image is built pr
 | [`rfd4-proteina`](ports/rfd4-proteina/) | RFD4-Proteina joint sequence + all-atom design, running **unpatched** on gfx90a at ~1,950 designs/hour per GCD (~15,600 per node); 14/14 self-consistent, median scRMSD 0.38 A | entry point, weights fetch, design comparison that ignores the CIF timestamp, image `ghcr.io/gbouras13/setonix-ports/rfd4-proteina`, validation job |
 | [`openfold3`](ports/openfold3/) | OpenFold3 0.5.0 row-sharded over 2, 4 or 8 GCDs with the port's gfx90a defaults: 10.3x stock settings at 6,930 residues, the same accuracy on 12 recent PDB entries | launcher, patches, sources checked against the native port's digests, image `ghcr.io/gbouras13/setonix-ports/openfold3`, (validated), validation job |
 | [`rfdiffusion3`](ports/rfdiffusion3/) | RFdiffusion3 backbone design, stock's designs at 1.37x per GCD (two interpreters; apex rebuilt for a 64-lane wavefront) | env, in-memory boot fix, comparison tools, image `ghcr.io/gbouras13/setonix-ports/rfdiffusion3`, validation job |
-| [`chimerax-rocm`](ports/chimerax-rocm/) | UCSF ChimeraX headless images and movies rendered on the GCD by ChimeraX-ROCm 0.4.1 (HIP compute rasteriser) | **private build only** (ChimeraX's licence): recipe, entry point, check, validation job; no public image, no workflow |
+| [`chimerax-rocm`](ports/chimerax-rocm/) | UCSF ChimeraX headless images and movies rendered on the GCD by ChimeraX-ROCm 0.4.1 (HIP compute rasteriser) | **private build only** (ChimeraX's licence): recipe, entry point, check, validation job; no public image, no workflow. Validated on Setonix with a ChimeraX 1.13 RC base (job 54482295); the `.deb` build is pending |
 
 ## Using an image on Setonix
 

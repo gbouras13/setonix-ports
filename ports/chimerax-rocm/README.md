@@ -14,7 +14,28 @@ frames go through the GCD instead of Mesa's llvmpipe on the CPU.
 RBVI has confirmed that university shared HPC installations are allowed. Distribution across Pawsey projects still needs their
 agreement.
 
-STATUS_PLACEHOLDER
+- **Built and validated on Setonix (2026-12-10), but not yet from a UCSF `.deb`.** No Ubuntu 24.04 ChimeraX installer was at hand,
+  and downloading one means accepting UCSF's licence, which only the licensee can do. The image (port `1234b19`, image ID
+  `5ee31d50…`) was therefore built with `--base-sif` from an existing licensed image: ChimeraX 1.13 release candidate
+  1.13rc202611192222, Ubuntu 26.04, Python 3.14.9.
+  - **Validation (job 54482295, one GCD, `singularity/4.3.5-nohost`, no `--rocm`): every section passes.**
+    - `check`: one GCD seen (the job's), gfx90a, HIP runtime 7.2. All GPU libraries were loaded from `/opt/rocm-7.2.4`. 1UBQ with
+      `lighting full` scores 59.0 dB against llvmpipe.
+    - The release's own tests: kernel exactness 0 mismatches, features 36/36, cache 17/17, asynchronous saving 14/14 and PHROG
+      11/11 (≥ 40 dB).
+    - Against the release's earlier validation on the host's ROCm 7.0.1 (job 54404848), 26 of the 32 feature PSNRs and 9 of the 11
+      PHROG PSNRs are identical; the rest differ by ≤ 0.03 dB.
+  - **Negative controls (job 54482294):**
+    - `render` of a mesh-style surface is refused and exits 1, with no image written.
+    - `render --fallback` writes it with llvmpipe and exits 0.
+    - A supported scene renders on the GPU (512×512, supersample 3, 27,736 triangles, GPU 26 ms).
+    - Under `--rocm`, ChimeraX run without the entry point picks up the host's ROCm and HIP fails to start (`undefined symbol:
+      hsa_amd_ais_file_write`). The check reports that as a failure.
+    - Through the entry point, which clears `LD_LIBRARY_PATH`, the same `--rocm` run uses the image's ROCm and passes.
+- **Not yet done:**
+  - a build from the numbered Ubuntu 24.04 `.deb` (ChimeraX 1.12 or a 1.13 release) with `--deb`, then this validation;
+  - an independent build and test by a second person;
+  - the experimental HIP RT mode, which is not included.
 
 ## How it is built
 
@@ -108,7 +129,15 @@ sbatch --account=<project>-gpu ports/chimerax-rocm/slurm/validate.sbatch SIF=$SI
 
 The experimental HIP RT mode (`method rt`) is not in this image.
 
-RESULTS_PLACEHOLDER
+### Faults the first builds found (fixed here)
+
+| fault | symptom | fix |
+|---|---|---|
+| rootless Podman on setonix-podman01 has no subordinate UIDs | unpacking the ROCm image failed at `lchown` (group 42); fuse-overlayfs 1.1.0 then crashed under apt ("Transport endpoint is not connected") | `build-local.sh` uses the vfs driver with `ignore_chown_errors`; apt runs with `APT::Sandbox::User=root` |
+| short image names | Podman resolved `rocm/dev-ubuntu-24.04` to registry.suse.com | `docker.io/` names |
+| HIP opens comgr at run time | `ldd` does not list `libamd_comgr.so.3`, so a closure copy omits it | copied explicitly, with its own closure |
+| ChimeraX exits 0 after a failed command | a refused image left a batch job looking successful (job 54481720) | `render` runs through `chimerax_render.py` and exits 1 on any logged error (job 54482294) |
+| the locale | started under `C.UTF-8`, ChimeraX's Python is not in UTF-8 mode; after its PDB reader sets `LC_CTYPE` to `C`, a child's output is decoded as ASCII, and the release's asynchronous-save test failed (jobs 54481443, 54481721, 54481998) | the entry point sets `LC_ALL=C`, which starts Python in UTF-8 mode (job 54482295) |
 
 ## Files
 
