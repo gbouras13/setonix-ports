@@ -1,11 +1,11 @@
 # setonix-ports
 
-Biomolecular structure-prediction models ported to Pawsey's **Setonix** GPU nodes (AMD Instinct MI250X, gfx90a; ROCm 7.2.4). Each port
+Biomolecular structure-prediction and visualisation software ported to Pawsey's **Setonix** GPU nodes (AMD Instinct MI250X, gfx90a; ROCm 7.2.4). Each port
 keeps the upstream model and adds what it needs to run correctly and fast on these GPUs: patches, settings, launchers and a wrapper
 that picks validated defaults by input size. Images cannot be built on Setonix, so GitHub Actions builds each port's container and
 publishes it on ghcr.io. Setonix then pulls it as a Singularity image (SIF).
 
-| port | model | in this repository |
+| port | model / software | in this repository |
 |---|---|---|
 | [`af3jax`](ports/af3jax/) | AlphaFold 3 (JAX), one GCD or a whole node | wrapper, launchers, checks, image `ghcr.io/gbouras13/setonix-ports/af3jax` (validated) |
 | [`mmseqs2-hip`](ports/mmseqs2-hip/) | MMseqs2's GPU (HIP) build, for `colabfold_search` and any GPU search | image `ghcr.io/gbouras13/setonix-ports/mmseqs2-hip`, GPU test |
@@ -19,6 +19,8 @@ publishes it on ghcr.io. Setonix then pulls it as a Singularity image (SIF).
 | [`rfd4-proteina`](ports/rfd4-proteina/) | RFD4-Proteina joint sequence + all-atom design, running **unpatched** on gfx90a at ~1,950 designs/hour per GCD (~15,600 per node); 14/14 self-consistent, median scRMSD 0.38 A | entry point, weights fetch, design comparison that ignores the CIF timestamp, image `ghcr.io/gbouras13/setonix-ports/rfd4-proteina`, validation job |
 | [`openfold3`](ports/openfold3/) | OpenFold3 0.5.0 row-sharded over 2, 4 or 8 GCDs with the port's gfx90a defaults: 10.3x stock settings at 6,930 residues, the same accuracy on 12 recent PDB entries | launcher, patches, sources checked against the native port's digests, image `ghcr.io/gbouras13/setonix-ports/openfold3`, (validated), validation job |
 | [`rfdiffusion3`](ports/rfdiffusion3/) | RFdiffusion3 backbone design, stock's designs at 1.37x per GCD (two interpreters; apex rebuilt for a 64-lane wavefront) | env, in-memory boot fix, comparison tools, image `ghcr.io/gbouras13/setonix-ports/rfdiffusion3`, validation job |
+
+| [`chimerax`](ports/chimerax/) | UCSF ChimeraX headless molecular rendering with ChimeraX-ROCm | private local-build recipe and GPU smoke test (proposed; not validated; no public image) |
 
 ## Using an image on Setonix
 
@@ -53,7 +55,9 @@ port on the same upstream release. Each release publishes three tags:
 - `:<upstream version>`, the newest port revision of that release;
 - `:latest`.
 
-The images inherit this repository's public visibility, so Setonix pulls them without credentials (checked for `af3jax`). If a new
+The ChimeraX port is a licensing exception: it has no public image or publishing workflow; see its own README for private build instructions.
+
+The other images inherit this repository's public visibility, so Setonix pulls them without credentials (checked for `af3jax`). If a new
 package shows as private, change its visibility in the package's settings on GitHub.
 
 ## Licence

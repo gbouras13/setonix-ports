@@ -1,0 +1,6 @@
+*.deb
+*.tar
+*.tar.gz
+*.sif
+*.oci
+*.log

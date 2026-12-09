@@ -117,3 +117,7 @@ MODEL PARAMETERS ARE NOT INCLUDED
 No image and no file in this repository contains model weights or parameters. The AlphaFold 3 model parameters are available from
 Google DeepMind under the AlphaFold 3 Model Parameters Terms of Use, which forbid redistribution: obtain your own copy and keep it
 private. The OpenFold3-preview2 weights (Apache 2.0, the OpenFold Consortium) are likewise not included.
+
+CHIMERAX LOCAL BUILD (no public image)
+
+The ChimeraX recipe does not include or redistribute UCSF ChimeraX. Obtain the Ubuntu package directly from UCSF under its own licence and keep the resulting container and layers private unless explicitly authorised. ChimeraX-ROCm v0.4.1 (f868c50f849498c10889fb09496fc46805738e44) is built from its pinned source (MIT original code, LGPL-2.1-only derived graphics and combined compatible library, CC BY 4.0 documentation and CC0 original benchmark data). The private image retains corresponding source and notices. ROCm 7.2.4 and Ubuntu packages retain their own licences.

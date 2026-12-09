@@ -1,0 +1,77 @@
+#!/bin/bash
+set -euo pipefail
+export LIBGL_ALWAYS_SOFTWARE=1
+export CHIMERAX_ROCM_BACKEND=0
+export CHIMERAX_ROCM_PATH=/opt/rocm
+build_id=$(cat /opt/chimerax-port/build-id)
+# Keep the installed bundle writable and isolated from other ChimeraX installations.
+export XDG_DATA_HOME="${CHIMERAX_PORT_DATA_HOME:-$HOME/.local/share/chimerax-setonix/$build_id}"
+mkdir -p "$XDG_DATA_HOME"
+case "${1:-}" in
+    install)
+        shift
+        [[ $# == 0 ]] || exit 2
+        # Explicit install, before parallel rendering. Never modify the read-only SIF.
+        exec 9>"$XDG_DATA_HOME/.install.lock"
+        flock 9
+        wheels=(/opt/chimerax-port/wheels/chimerax_rocm-*.whl)
+        [[ ${#wheels[@]} == 1 && -f "${wheels[0]}" ]] || exit 1
+        if ! chimerax --nogui --exit --cmd "usage rocm save" 2>&1 | grep -F "'rocm save'" >/dev/null; then
+            chimerax --nogui --exit --cmd "toolshed install ${wheels[0]}"
+        fi
+        chimerax --nogui --exit --cmd "usage rocm save" 2>&1 | grep -F "'rocm save'"
+        ;;
+    check)
+        shift
+        [[ $# == 1 && -f "$1" ]] || { echo "Usage: chimerax-setonix check local_structure.pdb" >&2; exit 2; }
+        cat /opt/chimerax-port/build.txt
+        [[ -c /dev/kfd ]] || { echo "No /dev/kfd; use an allocated Setonix GPU node" >&2; exit 1; }
+        work=$(mktemp -d "$PWD/chimerax-check.XXXXXX")
+        cp "$1" "$work/input.pdb"
+        cd "$work"
+        cat > check.cxc <<'EOF'
+open input.pdb
+cartoon
+view
+lighting full
+rocm info
+rocm save gpu.png width 512 height 512 supersample 3
+save cpu.png width 512 height 512 supersample 3
+exit
+EOF
+        chimerax --offscreen --nogui --exit check.cxc 2>&1 | tee check.log
+        # Explicit rocm save cannot silently use the CPU renderer.
+        grep -E 'GPU [0-9.]+ ms' check.log
+        python3 - <<'PY'
+from PIL import Image, ImageChops
+import math
+for filename in ("gpu.png", "cpu.png"):
+    with Image.open(filename) as im:
+        assert im.size == (512, 512), (filename, im.size)
+        rgb = im.convert("RGB")
+        assert any(lo != hi for lo, hi in rgb.getextrema()), filename + " is blank"
+with Image.open("gpu.png") as g, Image.open("cpu.png") as c:
+    h = ImageChops.difference(g.convert("RGB"), c.convert("RGB")).histogram()
+    mse = sum((i % 256)**2 * n for i, n in enumerate(h)) / (512*512*3)
+    psnr = float("inf") if mse == 0 else 10*math.log10(255**2/mse)
+    print(f"CPU/GPU PSNR: {psnr:.2f} dB")
+    assert psnr >= 35, "GPU/CPU image agreement below smoke-test threshold"
+PY
+        echo "CHIMERAX GPU SMOKE TEST PASSED: $work"
+        ;;
+    render)
+        shift
+        [[ $# -gt 0 ]] || exit 2
+        export CHIMERAX_ROCM_BACKEND=1
+        exec chimerax --offscreen --nogui --exit "$@"
+        ;;
+    cpu)
+        shift
+        [[ $# -gt 0 ]] || exit 2
+        exec chimerax --offscreen --nogui --exit "$@"
+        ;;
+    *)
+        echo "Usage: chimerax-setonix {install|check PDB|render SCRIPT.cxc|cpu SCRIPT.cxc}" >&2
+        exit 2
+        ;;
+esac
