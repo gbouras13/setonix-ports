@@ -75,8 +75,9 @@ if anything in the script failed; ChimeraX itself exits 0 after a failed command
 (`--gres=gpu:1`) is enough: one ChimeraX process uses one GCD. To render many structures, run one process per GCD.
 
 What the entry point does:
-- sets UTF-8 text (`LANG`/`LC_ALL=C.UTF-8`, `PYTHONUTF8=1`). Opening a structure switches ChimeraX's C locale to `C`, and
-  Python would then read a child process's output as ASCII;
+- sets `LC_ALL=C`, so ChimeraX's embedded Python starts in UTF-8 mode. Under `C.UTF-8` it does not: once opening a structure has
+  set ChimeraX's C locale to `C`, Python reads a child process's output as ASCII and fails on the UTF-8 that ChimeraX prints.
+  ChimeraX ignores `PYTHONUTF8`;
 - clears the host's Python, loader, ROCm and Lmod variables. This includes `LD_LIBRARY_PATH=:/host_lib64` from the Pawsey
   singularity modules, whose empty first entry means the current directory;
 - points ChimeraX's per-user directories at `CHIMERAX_ROCM_HOME` (default `$TMPDIR/chimerax-rocm-<user>-<job>`). Set this to a
