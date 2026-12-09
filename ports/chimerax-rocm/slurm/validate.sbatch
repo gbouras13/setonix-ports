@@ -34,7 +34,7 @@ done
 PARTS=${PARTS:-check,suite}
 has() { case ",$PARTS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 : "${SIF:?SIF=}" "${OUT:?OUT=}" "${DATA:?DATA=}"
-SIF=$(readlink -f "$SIF"); DATA=$(readlink -f "$DATA")
+SIF=$(readlink -f "$SIF"); DATA=$(readlink -f "$DATA"); OUT=$(readlink -m "$OUT")   # absolute: the job cds into OUT
 O=$OUT/validate.${SLURM_JOB_ID:-local}
 mkdir -p "$O" && cd "$O" || exit 3
 for f in "$SIF" "$DATA/1ubq.pdb" "$DATA/phrog/pdb"; do
