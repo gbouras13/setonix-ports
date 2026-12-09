@@ -102,7 +102,7 @@ RUN cd /opt/chimerax-rocm/ChimeraX-ROCm \
 # provenance, shown by `chimerax-rocm version` (build-local.sh passes the repository and the commit)
 ARG SOURCE_URL=https://github.com/gbouras13/setonix-ports
 ARG SOURCE_REV=unknown
-COPY container/chimerax-rocm container/chimerax_check.py /opt/chimerax-rocm/container/
+COPY container/chimerax-rocm container/chimerax_check.py container/chimerax_render.py /opt/chimerax-rocm/container/
 RUN install -m 0755 /opt/chimerax-rocm/container/chimerax-rocm /usr/local/bin/chimerax-rocm \
  && echo "source $SOURCE_URL @ $SOURCE_REV" > /opt/chimerax-rocm/source.txt \
  && chmod -R a+rX /opt/chimerax-rocm /opt/rocm-7.2.4

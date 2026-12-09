@@ -70,10 +70,13 @@ singularity exec $SIF chimerax-rocm cpu movie.cxc              # ChimeraX's own 
 
 `chimerax-rocm help` lists the commands. `render` starts the script with `rocm backend true fallback false`. Every `save x.png` and
 `movie record` frame is then rendered on the GCD. Content the GPU path does not reproduce exactly (ChimeraX-ROCm's
-`docs/COMPATIBILITY.md`) stops the script with an error rather than producing a silently different image. One GCD
+`docs/COMPATIBILITY.md`) is refused with an error rather than producing a silently different image. `render` exits with status 1
+if anything in the script failed; ChimeraX itself exits 0 after a failed command (`container/chimerax_render.py`). One GCD
 (`--gres=gpu:1`) is enough: one ChimeraX process uses one GCD. To render many structures, run one process per GCD.
 
 What the entry point does:
+- sets UTF-8 text (`LANG`/`LC_ALL=C.UTF-8`, `PYTHONUTF8=1`). Opening a structure switches ChimeraX's C locale to `C`, and
+  Python would then read a child process's output as ASCII;
 - clears the host's Python, loader, ROCm and Lmod variables. This includes `LD_LIBRARY_PATH=:/host_lib64` from the Pawsey
   singularity modules, whose empty first entry means the current directory;
 - points ChimeraX's per-user directories at `CHIMERAX_ROCM_HOME` (default `$TMPDIR/chimerax-rocm-<user>-<job>`). Set this to a
@@ -114,6 +117,7 @@ RESULTS_PLACEHOLDER
 | `container/Dockerfile.chimerax-base` | the licensed base from a UCSF `.deb` (pinned `ubuntu:24.04`) |
 | `container/chimerax-rocm` | entry point (POSIX sh): `render`, `cpu`, `chimerax`, `check`, `version`, `python`, `shell` |
 | `container/chimerax_check.py` | the check, run by ChimeraX itself: tree, devices, libraries, render |
+| `container/chimerax_render.py` | `render`'s wrapper, run by ChimeraX: backend on, the script, `rocm wait`; exit 1 on any logged error |
 | `scripts/build-local.sh` | private build on a Podman host: base, image, OCI archive, SIF, provenance; never pushes |
 | `slurm/validate.sbatch` | check + the release's test suite on one GCD |
 

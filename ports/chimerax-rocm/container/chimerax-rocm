@@ -7,7 +7,8 @@
 #                                  run a ChimeraX script (.cxc or .py) headless with every image rendered on the GPU: `save x.png`
 #                                  and movie frames go through ChimeraX-ROCm. A scene the GPU path cannot reproduce exactly is an
 #                                  ERROR, never a silent CPU image; --fallback renders those with ChimeraX's own CPU path (llvmpipe)
-#                                  instead, with a log line per fallback
+#                                  instead, with a log line per fallback. Exit status 1 if anything in the script failed (ChimeraX
+#                                  itself exits 0 after a failed command)
 #   chimerax-rocm cpu SCRIPT [ChimeraX options]
 #                                  the same script on ChimeraX's own CPU renderer (Mesa llvmpipe), for comparison
 #   chimerax-rocm chimerax [ChimeraX arguments]
@@ -26,8 +27,9 @@ set -eu
 note() { printf '[chimerax-rocm] %s\n' "$*" >&2; }
 
 # 1. Nothing of the host's software environment reaches ChimeraX: Python and loader variables, ROCm paths, Lmod's variables and the
-#    bundle's own library overrides are dropped. The locale is C.UTF-8: a Slurm job's own is often ASCII, and ChimeraX prints UTF-8
-#    (Angstrom signs), which Python then cannot decode. Slurm's variables, ROCR_VISIBLE_DEVICES and the other CHIMERAX_ROCM_* settings pass.
+#    bundle's own library overrides are dropped. Text is UTF-8 whatever the C locale says (PYTHONUTF8=1): ChimeraX's PDB reader sets
+#    LC_CTYPE to "C" when it opens a structure, after which Python decodes a child process's output as ASCII and fails on the
+#    UTF-8 ChimeraX prints (a no-break space in every structure's "more info" link). Slurm's variables, ROCR_VISIBLE_DEVICES and the other CHIMERAX_ROCM_* settings pass.
 for v in PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONEXECUTABLE LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT HIP_PATH HSA_PATH \
          ROCM_HOME ROCM_PATH HIP_PLATFORM BASH_ENV ENV LMOD_PKG LMOD_CMD LMOD_DIR MODULEPATH MODULESHOME LOADEDMODULES _LMFILES_ \
          VIRTUAL_ENV CHIMERAX_ROCM_LIBRARY CHIMERAX_ROCM_HIPRT_LIBRARY HIPRT_PATH CHIMERAX_ROCM_BACKEND QT_PLUGIN_PATH \
@@ -40,7 +42,7 @@ J=${SLURM_JOB_ID:-$$}
 H=${CHIMERAX_ROCM_HOME:-${TMPDIR:-/tmp}/chimerax-rocm-$U-$J}
 mkdir -p "$H/data" "$H/cache" "$H/config" 2>/dev/null || { note "cannot create $H (set CHIMERAX_ROCM_HOME)"; exit 2; }
 export XDG_DATA_HOME=$H/data XDG_CACHE_HOME=$H/cache XDG_CONFIG_HOME=$H/config CHIMERAX_ROCM_PATH=/opt/rocm-7.2.4 \
-       LANG=C.UTF-8 LC_ALL=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
+       LANG=C.UTF-8 LC_ALL=C.UTF-8 PYTHONUTF8=1 LIBGL_ALWAYS_SOFTWARE=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
        PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
 CLEAN="env -u BASH_FUNC_module%% -u BASH_FUNC_ml%% -u BASH_FUNC_which%%"
 PY=$(ls /usr/lib/ucsf-chimerax/bin/python3.* 2>/dev/null | grep -E 'python3\.[0-9]+$' | head -1)
@@ -57,11 +59,9 @@ case "$cmd" in
     if [ "${1:-}" = "--fallback" ]; then fallback=true; shift; fi
     script_arg "$@"
     s=$(readlink -f "$1"); shift
-    # The backend is switched on by the first command, before the user's script: its fallback setting is then in force for every
-    # image the script saves.
-    w=$(mktemp "$H/render.XXXXXX.cxc")
-    printf 'rocm backend true fallback %s\nopen "%s"\n' "$fallback" "$s" > "$w"
-    exec $CLEAN chimerax --offscreen --nogui --exit "$@" "$w" ;;
+    case "$s" in *" "*) note "render: script paths with spaces are not supported: '$s'"; exit 2 ;; esac
+    # container/chimerax_render.py: backend on, the script, `rocm wait`; any error logged meanwhile -> exit status 1.
+    exec $CLEAN chimerax --offscreen --nogui --exit "$@" --script "$P/container/chimerax_render.py $fallback $s" ;;
   cpu)
     script_arg "$@"
     exec $CLEAN chimerax --offscreen --nogui --exit "$@" ;;

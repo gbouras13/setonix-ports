@@ -2,5 +2,6 @@
 *
 !container/chimerax-rocm
 !container/chimerax_check.py
+!container/chimerax_render.py
 **/__pycache__
 **/*.pyc
