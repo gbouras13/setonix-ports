@@ -1,0 +1,88 @@
+#!/bin/sh
+# chimerax-rocm -- entry point of the ChimeraX-ROCm Setonix image (ports/chimerax-rocm). It keeps the host's software environment out
+# and runs the image's UCSF ChimeraX with the ChimeraX-ROCm bundle (installed in ChimeraX's own site-packages) on the image's ROCm
+# 7.2.4 runtime. POSIX sh on purpose: Pawsey's singularity modules export BASH_ENV, which bash would source. Run WITHOUT --rocm.
+#
+#   chimerax-rocm render [--fallback] SCRIPT [ChimeraX options]
+#                                  run a ChimeraX script (.cxc or .py) headless with every image rendered on the GPU: `save x.png`
+#                                  and movie frames go through ChimeraX-ROCm. A scene the GPU path cannot reproduce exactly is an
+#                                  ERROR, never a silent CPU image; --fallback renders those with ChimeraX's own CPU path (llvmpipe)
+#                                  instead, with a log line per fallback
+#   chimerax-rocm cpu SCRIPT [ChimeraX options]
+#                                  the same script on ChimeraX's own CPU renderer (Mesa llvmpipe), for comparison
+#   chimerax-rocm chimerax [ChimeraX arguments]
+#                                  ChimeraX itself, in the port's environment (the bundle installed, the backend off until a script
+#                                  turns it on with `rocm backend true`)
+#   chimerax-rocm check [--no-gpu] [--render PDB] [--keep DIR]
+#                                  versions, the bundle, the GPUs this job was given, where every GPU library was loaded from; with
+#                                  --render, one structure on the GPU and on the CPU, compared (PSNR)
+#   chimerax-rocm version | python ... | shell ... | help
+#
+# Writable places: ChimeraX's per-user directories (XDG data, cache, config) point at CHIMERAX_ROCM_HOME, default
+# $TMPDIR/chimerax-rocm-<user>-<job>, so nothing the user installed into their own ChimeraX can replace the image's bundle. Set it to
+# a directory on /scratch to keep ChimeraX's settings between jobs. The image itself is read-only.
+set -eu
+
+note() { printf '[chimerax-rocm] %s\n' "$*" >&2; }
+
+# 1. Nothing of the host's software environment reaches ChimeraX: Python and loader variables, ROCm paths, Lmod's variables and the
+#    bundle's own library overrides are dropped. The locale is C.UTF-8: a Slurm job's own is often ASCII, and ChimeraX prints UTF-8
+#    (Angstrom signs), which Python then cannot decode. Slurm's variables, ROCR_VISIBLE_DEVICES and the other CHIMERAX_ROCM_* settings pass.
+for v in PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONEXECUTABLE LD_LIBRARY_PATH LD_PRELOAD LD_AUDIT HIP_PATH HSA_PATH \
+         ROCM_HOME ROCM_PATH HIP_PLATFORM BASH_ENV ENV LMOD_PKG LMOD_CMD LMOD_DIR MODULEPATH MODULESHOME LOADEDMODULES _LMFILES_ \
+         VIRTUAL_ENV CHIMERAX_ROCM_LIBRARY CHIMERAX_ROCM_HIPRT_LIBRARY HIPRT_PATH CHIMERAX_ROCM_BACKEND QT_PLUGIN_PATH \
+         LIBGL_DRIVERS_PATH __EGL_VENDOR_LIBRARY_FILENAMES __EGL_VENDOR_LIBRARY_DIRS LANGUAGE LC_CTYPE LC_MESSAGES; do
+  unset "$v" 2>/dev/null || true
+done
+P=/opt/chimerax-rocm
+U=$(id -un 2>/dev/null || echo "u$(id -u)")
+J=${SLURM_JOB_ID:-$$}
+H=${CHIMERAX_ROCM_HOME:-${TMPDIR:-/tmp}/chimerax-rocm-$U-$J}
+mkdir -p "$H/data" "$H/cache" "$H/config" 2>/dev/null || { note "cannot create $H (set CHIMERAX_ROCM_HOME)"; exit 2; }
+export XDG_DATA_HOME=$H/data XDG_CACHE_HOME=$H/cache XDG_CONFIG_HOME=$H/config CHIMERAX_ROCM_PATH=/opt/rocm-7.2.4 \
+       LANG=C.UTF-8 LC_ALL=C.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \
+       PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+CLEAN="env -u BASH_FUNC_module%% -u BASH_FUNC_ml%% -u BASH_FUNC_which%%"
+PY=$(ls /usr/lib/ucsf-chimerax/bin/python3.* 2>/dev/null | grep -E 'python3\.[0-9]+$' | head -1)
+
+cmd=${1:-help}
+[ $# -gt 0 ] && shift
+
+script_arg() {   # the script must exist; ChimeraX resolves it from the working directory
+  [ $# -ge 1 ] && [ -f "$1" ] || { note "$cmd needs a ChimeraX script (.cxc or .py) that exists: chimerax-rocm help"; exit 2; }
+}
+case "$cmd" in
+  render)
+    fallback=false
+    if [ "${1:-}" = "--fallback" ]; then fallback=true; shift; fi
+    script_arg "$@"
+    s=$(readlink -f "$1"); shift
+    # The backend is switched on by the first command, before the user's script: its fallback setting is then in force for every
+    # image the script saves.
+    w=$(mktemp "$H/render.XXXXXX.cxc")
+    printf 'rocm backend true fallback %s\nopen "%s"\n' "$fallback" "$s" > "$w"
+    exec $CLEAN chimerax --offscreen --nogui --exit "$@" "$w" ;;
+  cpu)
+    script_arg "$@"
+    exec $CLEAN chimerax --offscreen --nogui --exit "$@" ;;
+  chimerax)
+    exec $CLEAN chimerax "$@" ;;
+  check)
+    offscreen=--offscreen
+    for a in "$@"; do [ "$a" = "--no-gpu" ] && offscreen=""; done
+    # ChimeraX runs the check, so it can render; its arguments travel in one --script string (paths without spaces).
+    for a in "$@"; do case "$a" in *" "*) note "check: paths with spaces are not supported: '$a'"; exit 2 ;; esac; done
+    exec $CLEAN chimerax $offscreen --nogui --exit --script "$P/container/chimerax_check.py $*" ;;
+  version)
+    cat $P/source.txt $P/chimerax-rocm.txt $P/chimerax.txt $P/rocm-packages.txt 2>/dev/null
+    "$PY" -c "import importlib.metadata as m; print('ChimeraX-ROCm bundle', m.version('ChimeraX-ROCm'))" 2>/dev/null || true
+    exit 0 ;;
+  python)
+    exec $CLEAN "$PY" "$@" ;;
+  shell)
+    exec $CLEAN /bin/bash --noprofile --norc "$@" ;;
+  help|-h|--help)
+    sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+  *)
+    note "unknown command '$cmd' (chimerax-rocm help)"; exit 2 ;;
+esac

@@ -118,6 +118,15 @@ No image and no file in this repository contains model weights or parameters. Th
 Google DeepMind under the AlphaFold 3 Model Parameters Terms of Use, which forbid redistribution: obtain your own copy and keep it
 private. The OpenFold3-preview2 weights (Apache 2.0, the OpenFold Consortium) are likewise not included.
 
-CHIMERAX LOCAL BUILD (no public image)
+CHIMERAX-ROCM: PRIVATE BUILD ONLY (no public image)
 
-The ChimeraX recipe does not include or redistribute UCSF ChimeraX. Obtain the Ubuntu package directly from UCSF under its own licence and keep the resulting container and layers private unless explicitly authorised. ChimeraX-ROCm v0.4.1 (f868c50f849498c10889fb09496fc46805738e44) is built from its pinned source (MIT original code, LGPL-2.1-only derived graphics and combined compatible library, CC BY 4.0 documentation and CC0 original benchmark data). The private image retains corresponding source and notices. ROCm 7.2.4 and Ubuntu packages retain their own licences.
+UCSF ChimeraX is not included in this repository and may not be redistributed: each user or site obtains it from UCSF
+(https://www.cgl.ucsf.edu/chimerax/) under the UCSF ChimeraX licence. The chimerax-rocm port is a recipe only; there is no GitHub
+Actions workflow for it and no published image. An image built from it contains ChimeraX and must stay in private storage.
+
+ChimeraX-ROCm (https://github.com/linsalrob/ChimeraX-ROCm, v0.4.1, commit f868c50f849498c10889fb09496fc46805738e44; archived as
+doi:10.5281/zenodo.25008812), Copyright (c) 2026 Robert A. Edwards: original code MIT; three files translated from UCSF ChimeraX's
+graphics bundle are LGPL-2.1-only, and the compiled libchxhip.so, which includes one of them, is LGPL-2.1-only as a whole;
+documentation CC BY 4.0; benchmark data CC0 1.0. The image carries the complete source tree of that commit, with its LICENSE, NOTICE
+and LICENSES/, at /opt/chimerax-rocm/ChimeraX-ROCm (the corresponding source of the LGPL library). The ROCm 7.2.4 runtime libraries
+copied into the image are AMD's, under their own licences, from the same rocm/dev-ubuntu-24.04:7.2.4 image as the other ports.
