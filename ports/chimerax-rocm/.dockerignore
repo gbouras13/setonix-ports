@@ -1,0 +1,7 @@
+# Build context = ports/chimerax-rocm (container/Dockerfile): send only what the Dockerfile copies. Never a ChimeraX installer or image.
+*
+!container/chimerax-rocm
+!container/chimerax_check.py
+!container/chimerax_render.py
+**/__pycache__
+**/*.pyc
