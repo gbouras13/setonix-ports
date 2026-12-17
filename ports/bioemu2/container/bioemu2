@@ -1,0 +1,88 @@
+#!/bin/sh
+# bioemu2 -- entry point of the BioEmu2 Setonix image (ports/bioemu2). It keeps the host's software environment out and runs the
+# port's tree at /opt/bioemu2: the upstream checkout at its pinned commit, plus a venv built from environment/requirements.lock.
+# POSIX sh on purpose: Pawsey's singularity modules export BASH_ENV, which bash would source.
+# Run WITHOUT --rocm (it binds the host's ROCm 6.3.0 libraries, which share sonames with the image's).
+#
+#   bioemu2 sample-equilibrium|predict-structure|propagate ...   upstream's CLI, with the port's settings applied first
+#   bioemu2 run [be2_run.py options]            the port's driver: one system, keeping the exact float32 batch files and a timing
+#   bioemu2 fetch-weights DIR                   the pinned checkpoint from Hugging Face (~2 GB, MIT, ungated)
+#   bioemu2 check [--no-gpu] [--sample]         versions, THE TWO BOOT FIXES, the entry point, GPUs, where every GPU library loaded
+#                                               from, and with --sample chignolin end to end
+#   bioemu2 compare A B                         byte identity of two output directories (the float32 batch files, then the XTC)
+#   bioemu2 score DIR [--ref X.cif]             geometry, clashes, physicality and CA RMSD of an output directory
+#   bioemu2 version | python ... | shell ... | help
+#
+# NO WEIGHTS IN THE IMAGE: `fetch-weights` downloads the checkpoint. Three example systems DO ship, in /opt/bioemu2/inputs, as do
+# upstream's own in /opt/bioemu2/stock/src/bioemu2/assets/examples/systems.
+#
+# THE PORT'S SETTINGS (af3-setonix/BIOEMU2_PORT.md):
+#   - BE2_BOOT (default: both fixes) selects the boot fixes in scripts/boot/sitecustomize.py. They are what let stock run on this
+#     card at all: `capgate` for the CUDA-only capability gate, `trimul` for the cuEquivariance triangle kernel. BE2_BOOT=none
+#     runs upstream untouched, which is how you confirm what each fix is for -- it fails, with that fix's error.
+#   - DEBUG_CLR_GRAPH_PACKET_CAPTURE=0: the ROCm 7.2 hipGraph replay bug (af3-setonix/rocm-graph-bug/REPORT_AMD.md). BioEmu2
+#     captures no graphs on the route this port ships, so it is a precaution, not a fix.
+#   - Caches under a writable root, never $HOME (1 GB quota on Setonix) and never the read-only image.
+#   - HF_HUB_OFFLINE=1 unless the caller says otherwise: a run reads the checkpoint from the directory you bind, and nothing in a
+#     compute job should depend on reaching Hugging Face. `fetch-weights` turns it off for itself.
+set -eu
+
+note() { printf '[bioemu2] %s\n' "$*" >&2; }
+
+# 1. Nothing of the host's software environment reaches the model process: its Python and loader variables, Lmod's variables and the
+#    exported `module` function are dropped. Slurm's variables, ROCR_VISIBLE_DEVICES, HF_*, BIOEMU2_* and BE2_* pass through.
+for v in PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONEXECUTABLE LD_PRELOAD LD_AUDIT HIP_PATH HSA_PATH ROCM_HOME \
+         HIP_PLATFORM BASH_ENV ENV LMOD_PKG LMOD_CMD LMOD_DIR MODULEPATH MODULESHOME LOADEDMODULES _LMFILES_; do
+  unset "$v" 2>/dev/null || true
+done
+
+W=/opt/bioemu2
+export BIOEMU2_ROOT=$W ROCM_PATH=/opt/rocm PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 \
+       PATH=$W/venv/bin:/opt/rocm/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# The boot fixes. PYTHONPATH is set HERE and nowhere else, so every route below gets them.
+export PYTHONPATH=$W/scripts/boot
+CLEAN="env -u BASH_FUNC_module%% -u BASH_FUNC_ml%% -u BASH_FUNC_which%%"
+
+# 2. Writable caches outside $HOME and outside the read-only image.
+T=${BE2_TMP:-${TMPDIR:-/tmp}/bioemu2-$(id -u)}
+mkdir -p "$T" 2>/dev/null || T=$(mktemp -d)
+export XDG_CACHE_HOME="$T/xdg" MPLCONFIGDIR="$T/mpl" TRITON_CACHE_DIR="$T/triton" \
+       MIOPEN_USER_DB_PATH="$T/miopen" MIOPEN_CUSTOM_CACHE_DIR="$T/miopen" \
+       TORCHINDUCTOR_CACHE_DIR="${TORCHINDUCTOR_CACHE_DIR:-$T/inductor}" \
+       TMPDIR="$T/tmp" HF_HOME="${HF_HOME:-$T/hf}" TORCH_HOME="${TORCH_HOME:-$T/torch}" \
+       BIOEMU2_MSA_CACHE="${BIOEMU2_MSA_CACHE:-$T/msa}"
+mkdir -p "$XDG_CACHE_HOME" "$TRITON_CACHE_DIR" "$TORCHINDUCTOR_CACHE_DIR" "$TMPDIR" "$HF_HOME" "$BIOEMU2_MSA_CACHE" 2>/dev/null || true
+
+# 3. The port's settings. Each is overridable: a caller that sets one keeps its own value.
+export DEBUG_CLR_GRAPH_PACKET_CAPTURE="${DEBUG_CLR_GRAPH_PACKET_CAPTURE:-0}"
+export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
+
+cmd=${1:-help}
+[ $# -gt 0 ] && shift
+case "$cmd" in
+  sample-equilibrium|predict-structure|propagate|convert-boltz)
+    # Upstream's own CLI (click): `bioemu2 <command> --flag value`, exactly as upstream documents it.
+    exec $CLEAN "$W/venv/bin/bioemu2" "$cmd" "$@" ;;
+  run)
+    exec $CLEAN python "$W/tools/be2_run.py" "$@" ;;
+  fetch-weights)
+    exec $CLEAN env HF_HUB_OFFLINE=0 /bin/bash "$W/scripts/fetch-weights.sh" "$@" ;;
+  check)
+    exec $CLEAN python "$W/container/bioemu2_check.py" "$@" ;;
+  compare)
+    exec $CLEAN python "$W/tools/be2_compare.py" "$@" ;;
+  score)
+    exec $CLEAN python "$W/tools/be2_score.py" "$@" ;;
+  version)
+    cat "$W/source.txt" "$W/stock.txt" "$W/rocm-packages.txt" 2>/dev/null
+    sed -n 's/^\(torch\|triton-rocm\|numpy\|OpenMM\|biotite\|mdtraj\)==/\1 /p' "$W/environment/image-freeze.txt" 2>/dev/null
+    exit 0 ;;
+  python)
+    exec $CLEAN python "$@" ;;
+  shell)
+    exec $CLEAN /bin/bash --noprofile --norc "$@" ;;
+  help|-h|--help)
+    sed -n '2,/^set -eu/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+  *)
+    note "unknown command '$cmd' (bioemu2 help)"; exit 2 ;;
+esac

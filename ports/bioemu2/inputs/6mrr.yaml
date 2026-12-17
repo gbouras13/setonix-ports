@@ -1,0 +1,8 @@
+# 6MRR: a 68-residue de novo protein (colabfold-cuda's BioEmu2 fold-accuracy target; crystal CA RMSD reference)
+entities:
+  - entity_type: protein
+    asym_ids:
+      - A
+    sequence: GWSTELEKHREELKEFLKKEGITNVEIRIDNGRLEVRVEGGTERLKRFLEELRQKLEKKGYTVDIKIE
+    mods: []
+bonds: []
