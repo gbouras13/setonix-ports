@@ -11,6 +11,10 @@ Two boot fixes carry it onto this card; the measurements are in `af3-setonix/BIO
 | 3PGK, 416 aa | 168 | 341 | **400** | 10.0 GiB |
 | 1CGT, 684 aa | 93 | 190 | **218** (batch 32) | 9.3 GiB |
 
+**One process per GCD fills the node almost perfectly**: eight at once hold 640 samples/hour each, **0.97x** the single-process
+figure, for **~5,100 samples/hour per node** at 214 residues. BioEmu2 is compute-bound rather than bandwidth-bound here, so
+unlike some ports in this repository there is nothing to tune about how the node is shared — run eight independent processes.
+
 **Memory is never the limit**: the largest run here used 10 GiB of 64, so batch 64 fits at every length tested and the ceiling is
 compute. The curve is flat past batch 8 — batch 64 buys only 20–35 % more — so **batch 8–16 is a sensible default**, and a large
 batch is worth paying for only on short systems.
@@ -18,6 +22,12 @@ batch is worth paying for only on short systems.
 Accuracy, against the crystals, through this port: 6MRR 1.54–1.69 Å CA RMSD (mean 1.59), 1UBQ 0.68–0.88 Å (mean 0.77), chignolin
 sampled in equilibrium mode 32/32 folded within 0.57–1.28 Å of 5AWL. No clashes and no non-finite coordinates anywhere;
 upstream's own physicality filter passes every frame.
+
+**It samples ensembles, not single structures, and the difference shows.** Sampled in equilibrium mode without its inhibitor,
+adenylate kinase (1AKE chain A) lands 1.3–6.9 Å from the **open** crystal 4AKE (mean 2.8) and 2.9–9.9 Å from the **closed**
+crystal 1AKE (mean 6.2), with 59 of 64 samples nearer the open form. That is the right answer for apo adenylate kinase, and it is
+worth knowing before you score BioEmu2 output against one crystal: a large RMSD to a ligand-bound structure may be the model
+doing its job.
 
 ## The two fixes, and why stock cannot run without them
 
