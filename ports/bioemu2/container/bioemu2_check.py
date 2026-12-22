@@ -23,6 +23,7 @@ Sections, each printed with a verdict; a failure anywhere exits non-zero:
 
 import argparse
 import importlib
+import importlib.metadata as metadata
 import os
 import pathlib
 import subprocess
@@ -63,7 +64,9 @@ def check_versions() -> None:
     for mod in ("triton", "bioemu2", "biotite", "mdtraj", "openmm", "rdkit"):
         try:
             m = importlib.import_module(mod)
-            print(f"  {mod} {getattr(m, '__version__', '?')}")
+            # bioemu2 exposes no __version__; its distribution does.
+            v = getattr(m, "__version__", None) or metadata.version(mod)
+            print(f"  {mod} {v}")
         except Exception as exc:  # noqa: BLE001
             bad(f"import {mod}: {type(exc).__name__}: {exc}")
     for stamp in ("source.txt", "stock.txt"):

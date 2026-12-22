@@ -37,8 +37,11 @@ for v in PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONEXECUTABLE LD_
 done
 
 W=/opt/bioemu2
+# /usr/local/bin FIRST, before the venv: upstream's pyproject installs a console script called `bioemu2`, the same name as this
+# entry point, so a venv-first PATH makes a nested `bioemu2` call run upstream's CLI instead of this one. Upstream's own CLI is
+# still reached, by absolute path below. The venv supplies python and all else, none of which /usr/local/bin holds; the build checks it.
 export BIOEMU2_ROOT=$W ROCM_PATH=/opt/rocm PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 \
-       PATH=$W/venv/bin:/opt/rocm/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+       PATH=/usr/local/bin:$W/venv/bin:/opt/rocm/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
 # The boot fixes. PYTHONPATH is set HERE and nowhere else, so every route below gets them.
 export PYTHONPATH=$W/scripts/boot
 CLEAN="env -u BASH_FUNC_module%% -u BASH_FUNC_ml%% -u BASH_FUNC_which%%"
