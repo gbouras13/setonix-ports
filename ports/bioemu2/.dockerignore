@@ -1,0 +1,10 @@
+# Build context = ports/bioemu2 (container/Dockerfile): send only what the Dockerfile copies.
+*
+!container/bioemu2
+!container/bioemu2_check.py
+!container/prune_rocm_arch.py
+!environment
+!inputs
+!scripts
+!tools
+**/__pycache__
