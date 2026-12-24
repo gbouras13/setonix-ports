@@ -66,6 +66,11 @@ H100: there, `--matmul-precision high` and `--compile-denoiser` are real wins, a
 
 `ghcr.io/gbouras13/setonix-ports/bioemu2`, built by `.github/workflows/bioemu2-image.yml`.
 
+**Validated on Setonix**: `sha256:7bf178ad6220930d6734812001dbd4af9bca978a62160c975bfdf0f20fe178f4`
+(job 55689601, 2026-12-24). `bioemu2 check --sample` passed on a GCD, and all three byte comparisons against the native port
+were **identical** — 6MRR in structure mode, 1AKE chain A in equilibrium mode and chignolin at batch 32, on upstream's exact
+float32 batch files as well as the XTCs.
+
 - **Tags.** `:main` is the newest build; `:8d4a2b72-1` will be the first release (upstream commit plus port revision);
   `:8d4a2b72` the newest port revision of that commit. A release is the validated image itself, with the same digest.
 - **No weights.** `bioemu2 fetch-weights DIR` downloads the pinned checkpoint (~2 GB, MIT, ungated: no token, no licence gate).

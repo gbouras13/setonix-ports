@@ -3,7 +3,7 @@
 #SBATCH --partition=gpu-dev
 #SBATCH --nodes=1
 #SBATCH --gpus-per-node=1
-#SBATCH --time=00:50:00
+#SBATCH --time=01:40:00
 #SBATCH --output=bioemu2-validate.%j.out
 
 # The bioemu2 image against the native port, on one Setonix MI250X GCD.
@@ -60,6 +60,12 @@ mkdir -p "$BE2_TMP"
 trap 'rm -rf "$BE2_TMP"' EXIT
 rc_all=0
 
+# Warm the native venv's largest shared objects into the page cache before timing anything. /scratch has degraded to a few MB/s
+# on this machine before now, and a cold `import triton` off Lustre can stall for many minutes with nothing in the log.
+echo "pre-reading the native venv's large libraries ($(date +%T))"
+find "$NATIVE_D/venv" -name '*.so*' -size +32M -exec cat {} + > /dev/null 2>&1 || true
+echo "pre-read done ($(date +%T))"
+
 # Run WITHOUT --rocm: the host's ROCm 6.3.0 libraries share sonames with the image's 7.2 ones.
 # The MSA cache is bound read-only-in-effect: both sides read the same alignments, so neither queries ColabFold and the
 # comparison cannot be confounded by two different MSAs.
@@ -80,9 +86,13 @@ if has bytes; then
 
   run_native () {  # name  system  mode  n
     local name=$1 sys=$2 mode=$3 n=$4
+    # scripts/be2-env.sh, not a hand-rolled environment: it puts the Triton, Inductor and MIOpen caches on node-local disk.
+    # Without it they default under $HOME, which is a 1 GB quota on Setonix -- the native arm of the first validation run
+    # (55664064) stalled during import and the job hit its time limit with only the first boot line written.
     ( cd "$NATIVE_D"
-      export PYTHONPATH="$NATIVE_D/scripts/boot" HF_HOME="$HF" HF_HUB_OFFLINE=1 BIOEMU2_MSA_CACHE="$MSA" \
-             DEBUG_CLR_GRAPH_PACKET_CAPTURE=0 TMPDIR="$BE2_TMP"
+      # shellcheck disable=SC1091
+      . "$NATIVE_D/scripts/be2-env.sh"
+      export HF_HOME="$HF" HF_HUB_OFFLINE=1 BIOEMU2_MSA_CACHE="$MSA"
       "$NATIVE_D/venv/bin/python" "$NATIVE_D/tools/be2_run.py" --system "$NATIVE_D/inputs/$sys" \
         --mode "$mode" --num-samples "$n" --batch-size "$n" --seed 0 --out "$O/native/$name" ) > "$O/native-$name.log" 2>&1
     echo $?
@@ -103,9 +113,9 @@ if has bytes; then
     name=${case%%:*}; rest=${case#*:}; sys=${rest%%:*}; rest=${rest#*:}; mode=${rest%%:*}; n=${rest##*:}
     echo
     echo "---- $name ($sys, $mode, $n samples)"
-    rn=$(run_native "$name" "$sys" "$mode" "$n")
-    ri=$(run_image  "$name" "$sys" "$mode" "$n")
-    echo "  native rc=$rn  image rc=$ri"
+    echo "  native start $(date +%T)"; rn=$(run_native "$name" "$sys" "$mode" "$n")
+    echo "  image  start $(date +%T)"; ri=$(run_image  "$name" "$sys" "$mode" "$n")
+    echo "  done $(date +%T): native rc=$rn  image rc=$ri"
     if [ "$rn" -ne 0 ] || [ "$ri" -ne 0 ]; then
       echo "  a run failed; tails follow"
       tail -20 "$O/native-$name.log" "$O/image-$name.log"

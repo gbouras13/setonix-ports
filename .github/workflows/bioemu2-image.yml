@@ -10,7 +10,7 @@ name: bioemu2 image
 
 on:
   push:
-    branches: [main, bioemu2-image]     # TEMPORARY: build the branch before the PR; remove before merging
+    branches: [main]
     paths:
       - ports/bioemu2/container/**
       - ports/bioemu2/scripts/**
