@@ -20,7 +20,12 @@
 # library was loaded from outside the image. Context: ports/chimerax-rocm/.
 
 ARG ROCM_IMAGE=docker.io/rocm/dev-ubuntu-24.04:7.2.4@sha256:bdc8e61026cbb844ede93d44d2c50055f51ebb2041906b60182bf3bee3139054
-ARG CHIMERAX_BASE=localhost/chimerax-base:local
+# CHIMERAX_BASE has no usable default: scripts/build-local.sh always passes the licensed base it has just made. The default is
+# the same pinned ubuntu:24.04 as container/Dockerfile.chimerax-base only so that a base-less build resolves -- the repository's
+# checks workflow runs `docker buildx build --check` over every port's Dockerfile, and a `localhost/...` default sends buildx to
+# a registry on localhost that is not there. A build that reaches the final stage without a real base fails at once on the
+# `command -v chimerax` below, which is the point: this image is nothing without a licensed ChimeraX.
+ARG CHIMERAX_BASE=docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
 # ------------------------------------------------------------------------------------------------ build: libchxhip.so + ROCm runtime
 FROM ${ROCM_IMAGE} AS build
