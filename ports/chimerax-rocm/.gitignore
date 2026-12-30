@@ -1,0 +1,5 @@
+# never commit a ChimeraX installer or an image built from it (UCSF licence)
+*.deb
+*.tar
+*.oci
+*.sif

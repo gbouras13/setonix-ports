@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1.7
+# The licensed base of the chimerax-rocm image: Ubuntu with UCSF ChimeraX installed from the .deb YOU downloaded from UCSF
+# (https://www.cgl.ucsf.edu/chimerax/download.html) after accepting its licence. PRIVATE: never push or publish this image.
+# scripts/build-local.sh builds it as localhost/chimerax-base:<tag> and the port's Dockerfile builds on top of it.
+#
+# The .deb must be built for this Ubuntu release (ChimeraX publishes separate 22.04, 24.04 and 26.04 packages); build-local.sh checks
+# its sha256 against the value you give. 24.04 is the default because it is the ROCm 7.2.4 image's release.
+
+ARG UBUNTU_IMAGE=docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+FROM ${UBUNTU_IMAGE}
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
+ARG CHIMERAX_DEB_SHA256
+COPY chimerax.deb /tmp/chimerax.deb
+# Mesa's EGL/llvmpipe: ChimeraX's own `--offscreen` renderer, used for the CPU comparison and for anything the GPU path refuses.
+RUN echo "$CHIMERAX_DEB_SHA256  /tmp/chimerax.deb" | sha256sum -c - \
+ && apt-get -o APT::Sandbox::User=root update --quiet \
+ && apt-get -o APT::Sandbox::User=root install --yes --quiet --no-install-recommends ca-certificates libegl1 libegl-mesa0 libgl1-mesa-dri libglu1-mesa \
+      /tmp/chimerax.deb \
+ && rm -f /tmp/chimerax.deb && rm -rf /var/lib/apt/lists/* \
+ && dpkg-query -W ucsf-chimerax \
+ && HOME=/tmp/chx XDG_DATA_HOME=/tmp/chx chimerax --nogui --exit --cmd version \
+ && rm -rf /tmp/chx
