@@ -37,6 +37,23 @@ agreement.
   - an independent build and test by a second person;
   - the experimental HIP RT mode, which is not included.
 
+## What "correct" means here
+
+Every other port in this repository is held to a route that is **byte-identical to stock**, because stock is the same model
+arithmetic on another GPU. This port has no such reference. ChimeraX's own renderer is Mesa's llvmpipe on the CPU, a different
+rasteriser; a GPU image that matched it bit for bit would be a coincidence, not a target. The bar here is therefore:
+
+- **exact where exactness is defined.** The kernel tests compare triangle visibility and coverage against CPU ray casting and
+  require **0 mismatches**; clip planes are exact; malformed input is refused.
+- **a measured image difference everywhere else.** Renders are scored against llvmpipe by PSNR: 36/36 feature tests, 17/17 cache
+  invalidation, 14/14 asynchronous saving, 11/11 PHROG renders at **>= 40 dB**, and 1UBQ with `lighting full` at **59.0 dB**.
+- **no silent substitution.** Content the GPU path cannot reproduce exactly is an error, not a quietly different image
+  (`--fallback` is the opt-in that lets llvmpipe take it, one log line each).
+- **reproducible across ROCm.** Against the release's validation on the host's ROCm 7.0.1 (job 54404848), 26 of 32 feature PSNRs
+  and 9 of 11 PHROG PSNRs are identical and the rest differ by <= 0.03 dB.
+
+Read "validated" for this port in those terms, not as the byte-for-byte claim the other ports make.
+
 ## How it is built
 
 Two stages, in `container/Dockerfile`:
