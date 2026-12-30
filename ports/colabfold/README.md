@@ -59,7 +59,8 @@ singularity exec $SIF colabfold predict --mode fast msas/ out/ --num-recycle 3  
   - Set `STAGE=0` to read Lustre directly; that is only worth it for a handful of queries.
   - Options go to `colabfold_search`, e.g. `--af3-json` or `--pair-mode paired`.
 - **`predict`** runs the port's runner, `scripts/cfs-run.sh`.
-  - It sets the ROCm environment, and picks copy-only launch serialisation up to 2,310 residues and blocking above.
+  - It sets the ROCm environment. It picks blocking launch serialisation for `--mode off` and `exact` at every size; for `fast` and `big`
+    it picks copy-only up to 2,310 residues and blocking above.
   - ColabFold reports a failed prediction as "Could not predict" and exits 0. The kit reports it as `FAILED` and exits non-zero.
 - **Variables** (`CFS_SERIALISE`, `XLA_PYTHON_CLIENT_MEM_FRACTION=0.949` for 11,165-11,550 residues on 8 GCDs, `COLABFOLD_OPT_JIT_ROOT`)
   go inside the job script. Setonix starts every job from a fresh login environment (`SBATCH_EXPORT=NONE`).
